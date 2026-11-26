@@ -1,0 +1,49 @@
+name: Gerar app Fono Sim
+
+on:
+  push:
+    paths:
+      - 'projeto.zip.parte12'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Juntar e descompactar o projeto
+        run: |
+          ls -la
+          cat $(ls projeto.zip.parte* | sort) > projeto.zip
+          unzip -q projeto.zip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependencias
+        working-directory: FonoSimApp
+        run: npm ci && npx cap sync android
+
+      - name: Compilar APK
+        working-directory: FonoSimApp/android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Publicar APK para download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp FonoSimApp/android/app/build/outputs/apk/debug/app-debug.apk FonoSim.apk
+          gh release create "v${{ github.run_number }}" FonoSim.apk \
+            --repo "${{ github.repository }}" \
+            --title "Fono Sim - versao ${{ github.run_number }}" \
+            --notes "Baixe o arquivo FonoSim.apk e instale no tablet Android."
